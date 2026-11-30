@@ -12,7 +12,7 @@ export interface Tracking { order: Order; location: Location|null }
 export const API_VERSION = 1;
 // Supabase RPC argument names are exact. Errors use Supabase's standard error.message.
 // quote_order({p_lines: BasketLine[], p_address_id: uuid}) -> Quote
-// place_order({p_lines, p_address_id, p_payment_method, p_request_id: uuid}) -> Order
+// place_order({p_lines, p_address_id, p_payment_method, p_request_id: uuid,p_expected_total_kobo?:number}) -> Order
 // transition_order({p_order_id, p_status, p_pin: string|null = null,p_cash_collected:boolean=false}) -> Order
 // cancel_order({p_order_id}) -> Order
 // assign_rider({p_order_id,p_rider_id}) -> Order

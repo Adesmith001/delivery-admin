@@ -5,11 +5,12 @@ serve(async request=>{
  const client=admin();
  const expired=checked(await client.rpc('expire_reservations'));
  const settings=checked(await client.from('settings').select('auto_dispatch').eq('id','store').single());
+ if(!settings)throw new Error('Store settings missing');
  const dispatched=settings.auto_dispatch?checked(await client.rpc('dispatch_orders')):0;
  const notifications=checked(await client.rpc('claim_notifications'));
  let sent=0;
  for(const notification of notifications){
-  const tokens=checked(await client.from('push_tokens').select('token').eq('user_id',notification.user_id));
+  const tokens=checked(await client.from('push_tokens').select('token').eq('user_id',notification.user_id))??[];
   if(tokens.length){
    const response=await fetch('https://exp.host/--/api/v2/push/send',{method:'POST',headers:{'Content-Type':'application/json',...(Deno.env.get('EXPO_ACCESS_TOKEN')?{Authorization:`Bearer ${env('EXPO_ACCESS_TOKEN')}`}:{})},body:JSON.stringify(tokens.map(({token})=>({to:token,title:notification.title,body:notification.body,data:{order_id:notification.order_id}})))});
    if(!response.ok)continue;
