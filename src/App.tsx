@@ -76,6 +76,17 @@ export function App() {
     );
   if (session.user.invited_at && !session.user.user_metadata.password_set)
     return <SetPassword />;
+  if (profile.active && profile.role === "rider")
+    return (
+      <main className="setup">
+        <h1>Your rider account is ready</h1>
+        <p>
+          Open the rider app on your phone and sign in with your email and
+          password.
+        </p>
+        <button onClick={() => db!.auth.signOut()}>Sign out</button>
+      </main>
+    );
   if (
     !profile.active ||
     !["manager", "dispatcher"].includes(String(profile.role))

@@ -149,10 +149,17 @@ export function Catalog({ section }: { section: string }) {
       let result;
       if (editing) {
         delete payload.id;
-        result = await db!
+        let update = db!
           .from(definition.table)
           .update(payload)
           .eq("id", editing.id);
+        if (definition.table === "products")
+          update = update.eq("stock", editing.stock);
+        result = await update.select("id");
+        if (!result.error && !result.data?.length)
+          throw new Error(
+            "This record changed while you were editing. Close this form, refresh the page, and reopen it before saving.",
+          );
       } else result = await db!.from(definition.table).insert(payload);
       if (result.error) throw result.error;
       setOpen(false);

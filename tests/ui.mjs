@@ -135,6 +135,10 @@ try {
           id: request.postDataJSON().id ?? "new-record",
         });
         result = [];
+      } else if (request.method() === "PATCH" && table === "products") {
+        if (url.searchParams.get("stock") !== "eq.25")
+          throw new Error("Stock update was missing its concurrency guard.");
+        result = [];
       } else
         result =
           table === "profiles" && url.searchParams.has("id")
@@ -181,6 +185,13 @@ try {
     tables.products[0].stock !== 25
   )
     throw new Error("Product form did not send integer stock and price.");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Changed Rice");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "changed while you were editing",
+  );
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Riders", exact: true }).click();
   await page.getByRole("button", { name: "View on map", exact: true }).click();
   await expect(

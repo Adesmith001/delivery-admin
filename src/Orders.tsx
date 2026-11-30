@@ -15,6 +15,9 @@ export function Orders({ manager }: { manager: boolean }) {
     (o) => !["delivered", "cancelled"].includes(String(o.status)),
   );
   const exceptions = rows.filter((o) => String(o.status).includes("exception"));
+  const late = active.filter(
+    (o) => Date.now() - new Date(String(o.created_at)).getTime() > 40 * 60000,
+  );
   const cash = rows.filter((o) => o.cash_collected && !o.cash_reconciled);
   const visible = sorted.filter(
     (o) =>
@@ -22,6 +25,7 @@ export function Orders({ manager }: { manager: boolean }) {
         (filter === "active" &&
           !["delivered", "cancelled"].includes(String(o.status))) ||
         (filter === "exceptions" && String(o.status).includes("exception")) ||
+        (filter === "over 40 min" && late.includes(o)) ||
         (filter === "cash" && o.cash_collected && !o.cash_reconciled)) &&
       JSON.stringify(o).toLowerCase().includes(query.toLowerCase()),
   );
@@ -57,6 +61,10 @@ export function Orders({ manager }: { manager: boolean }) {
           <span>Need attention</span>
           <strong>{exceptions.length}</strong>
         </button>
+        <button onClick={() => setFilter("over 40 min")}>
+          <span>Open over 40 min</span>
+          <strong>{late.length}</strong>
+        </button>
         <button onClick={() => setFilter("cash")}>
           <span>Cash to reconcile</span>
           <strong>
@@ -66,7 +74,7 @@ export function Orders({ manager }: { manager: boolean }) {
       </div>
       <div className="toolbar">
         <div className="filters">
-          {["active", "all", "exceptions", "cash"].map((f) => (
+          {["active", "all", "exceptions", "over 40 min", "cash"].map((f) => (
             <button
               className={filter === f ? "active" : ""}
               key={f}
