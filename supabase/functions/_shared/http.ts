@@ -3,11 +3,11 @@ export const env = (key: string) => { const value = Deno.env.get(key); if (!valu
 export const admin = () => createClient(env('SUPABASE_URL'),env('SUPABASE_SERVICE_ROLE_KEY'),{auth:{persistSession:false}});
 const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json'};
 export const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
-export function serve(handler:(request:Request)=>Promise<Response>){
+export function serve(handler:(request:Request)=>Promise<Response>,errorStatus=400){
  Deno.serve(async request=>{
   if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
   if(request.method!=='POST') return json({error:'POST required'},405);
-  try{return await handler(request);}catch(error){console.error(error);return json({error:error instanceof Error?error.message:'Request failed'},400);}
+  try{return await handler(request);}catch(error){console.error(error);return json({error:error instanceof Error?error.message:'Request failed'},errorStatus);}
  });
 }
 export async function account(request:Request,roles?:string[]){

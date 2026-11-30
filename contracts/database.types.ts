@@ -522,9 +522,11 @@ export interface Database { public: { Tables: {
  dispatch_orders: { Args: Record<string, never>; Returns: number };
  distance_m: { Args: { a: number; b: number; c: number; d: number }; Returns: number };
  expire_reservations: { Args: Record<string, never>; Returns: number };
+ finish_refund: { Args: { p_order_id: string; p_refund_id: string }; Returns: undefined };
  is_manager: { Args: Record<string, never>; Returns: boolean };
  is_staff: { Args: Record<string, never>; Returns: boolean };
  place_order: { Args: { p_lines: Json; p_address_id: string; p_payment_method: string; p_request_id: string; p_expected_total_kobo?: number }; Returns: Json };
+ prepare_refund: { Args: { p_order_id: string }; Returns: Json };
  quote_order: { Args: { p_lines: Json; p_address_id: string }; Returns: Json };
  reconcile_cash: { Args: { p_order_id: string }; Returns: Json };
  record_reimbursement: { Args: { p_order_id: string; p_reference: string }; Returns: undefined };
