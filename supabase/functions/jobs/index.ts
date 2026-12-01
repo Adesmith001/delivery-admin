@@ -12,7 +12,7 @@ serve(async request=>{
  for(const notification of notifications){
   const tokens=checked(await client.from('push_tokens').select('token').eq('user_id',notification.user_id))??[];
   if(tokens.length){
-   const response=await fetch('https://exp.host/--/api/v2/push/send',{method:'POST',headers:{'Content-Type':'application/json',...(Deno.env.get('EXPO_ACCESS_TOKEN')?{Authorization:`Bearer ${env('EXPO_ACCESS_TOKEN')}`}:{})},body:JSON.stringify(tokens.map(({token})=>({to:token,title:notification.title,body:notification.body,data:{order_id:notification.order_id}})))});
+   const response=await fetch('https://exp.host/--/api/v2/push/send',{method:'POST',headers:{'Content-Type':'application/json',...(Deno.env.get('EXPO_ACCESS_TOKEN')?{Authorization:`Bearer ${env('EXPO_ACCESS_TOKEN')}`}:{})},body:JSON.stringify(tokens.map(({token})=>({to:token,title:notification.title,body:notification.body,channelId:'deliveries',data:{order_id:notification.order_id}})))});
    if(!response.ok)continue;
    const result=await response.json();
    const tickets=Array.isArray(result.data)?result.data:[result.data];

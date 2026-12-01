@@ -3,24 +3,41 @@ import { errorMessage, date, label, money, rpc, type Row } from "./api";
 import { useTable } from "./useTable";
 import { OrderDetail } from "./OrderDetail";
 import { LoadMore } from "./LoadMore";
+import { useOperationsSummary } from "./useOperationsSummary";
+const pendingRefundStatuses = [
+  "refund_required",
+  "refund_processing",
+  "refund_failed",
+  "underpaid",
+  "manual_reimbursement",
+];
 export function Orders({ manager }: { manager: boolean }) {
-  const { rows, error, loading, refresh, hasMore, loadMore } =
-    useTable("orders");
   const [filter, setFilter] = useState("active"),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<Row | null>(null),
     [actionError, setActionError] = useState("");
+  const { rows, error, loading, refresh, hasMore, loadMore } = useTable(
+    "orders",
+    filter === "refunds" ? "payment_status" : undefined,
+    filter === "refunds" ? pendingRefundStatuses : undefined,
+  );
+  const {
+    summary,
+    error: summaryError,
+    refresh: refreshSummary,
+  } = useOperationsSummary();
+  async function refreshAll() {
+    await Promise.all([refresh(), refreshSummary()]);
+  }
   const sorted = [...rows].sort((a, b) =>
     String(b.created_at).localeCompare(String(a.created_at)),
   );
   const active = rows.filter(
     (o) => !["delivered", "cancelled"].includes(String(o.status)),
   );
-  const exceptions = rows.filter((o) => String(o.status).includes("exception"));
   const late = active.filter(
     (o) => Date.now() - new Date(String(o.created_at)).getTime() > 40 * 60000,
   );
-  const cash = rows.filter((o) => o.cash_collected && !o.cash_reconciled);
   const visible = sorted.filter(
     (o) =>
       (filter === "all" ||
@@ -28,6 +45,8 @@ export function Orders({ manager }: { manager: boolean }) {
           !["delivered", "cancelled"].includes(String(o.status))) ||
         (filter === "exceptions" && String(o.status).includes("exception")) ||
         (filter === "over 40 min" && late.includes(o)) ||
+        (filter === "refunds" &&
+          pendingRefundStatuses.includes(String(o.payment_status))) ||
         (filter === "cash" && o.cash_collected && !o.cash_reconciled)) &&
       JSON.stringify(o).toLowerCase().includes(query.toLowerCase()),
   );
@@ -35,7 +54,7 @@ export function Orders({ manager }: { manager: boolean }) {
     setActionError("");
     try {
       await rpc(name, args);
-      await refresh();
+      await refreshAll();
     } catch (e) {
       setActionError(errorMessage(e));
     }
@@ -50,33 +69,44 @@ export function Orders({ manager }: { manager: boolean }) {
             Follow each order from the kitchen to the doorstep.
           </p>
         </div>
-        <button className="secondary" onClick={() => void refresh()}>
+        <button className="secondary" onClick={() => void refreshAll()}>
           Refresh orders
         </button>
       </div>
       <div className="metrics">
         <button onClick={() => setFilter("active")}>
           <span>In progress</span>
-          <strong>{active.length}</strong>
+          <strong>{summary?.open_count ?? "—"}</strong>
         </button>
         <button onClick={() => setFilter("exceptions")}>
           <span>Need attention</span>
-          <strong>{exceptions.length}</strong>
+          <strong>{summary?.exception_count ?? "—"}</strong>
         </button>
         <button onClick={() => setFilter("over 40 min")}>
           <span>Open over 40 min</span>
-          <strong>{late.length}</strong>
+          <strong>{summary?.open_over_40min_count ?? "—"}</strong>
         </button>
         <button onClick={() => setFilter("cash")}>
           <span>Cash to reconcile</span>
           <strong>
-            {money(cash.reduce((sum, o) => sum + Number(o.total_kobo), 0))}
+            {summary ? money(summary.unreconciled_cash_kobo) : "—"}
           </strong>
+        </button>
+        <button onClick={() => setFilter("refunds")}>
+          <span>Pending refunds</span>
+          <strong>{summary?.pending_refund_count ?? "—"}</strong>
         </button>
       </div>
       <div className="toolbar">
         <div className="filters">
-          {["active", "all", "exceptions", "over 40 min", "cash"].map((f) => (
+          {[
+            "active",
+            "all",
+            "exceptions",
+            "over 40 min",
+            "cash",
+            "refunds",
+          ].map((f) => (
             <button
               className={filter === f ? "active" : ""}
               key={f}
@@ -93,9 +123,9 @@ export function Orders({ manager }: { manager: boolean }) {
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      {(error || actionError) && (
+      {(error || actionError || summaryError) && (
         <p role="alert" className="error">
-          {error || actionError}
+          {error || actionError || summaryError}
         </p>
       )}
       <div className="table-wrap">
@@ -200,7 +230,7 @@ export function Orders({ manager }: { manager: boolean }) {
           order={rows.find((o) => o.id === selected.id) ?? selected}
           manager={manager}
           close={() => setSelected(null)}
-          refresh={refresh}
+          refresh={refreshAll}
         />
       )}
     </>

@@ -8,7 +8,7 @@ alter default privileges in schema public grant execute on functions to anon,aut
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to authenticated,anon,service_role; grant execute on function auth.uid() to public;`);
 for (const file of (await readdir('supabase/migrations')).sort()) {
-  if(file.includes('storage')) continue; // Storage schema is provided by Supabase, outside this SQL engine.
+  if(file.includes('storage')||file.includes('schedule_delivery_jobs')) continue; // Hosted Storage and Cron are verified separately.
   const sql = (await readFile('supabase/migrations/'+file,'utf8')).replace('create extension if not exists pgcrypto;','');
   await db.exec(sql);
 }

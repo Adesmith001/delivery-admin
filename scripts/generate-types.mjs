@@ -3,7 +3,7 @@ import {readFile,readdir,writeFile} from 'node:fs/promises';
 const db=new PGlite();
 await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');create function auth.uid() returns uuid language sql as $$select null::uuid$$;");
 for(const file of (await readdir('supabase/migrations')).sort()){
- if(file.includes('storage'))continue;
+ if(file.includes('storage')||file.includes('schedule_delivery_jobs'))continue;
  await db.exec((await readFile('supabase/migrations/'+file,'utf8')).replace('create extension if not exists pgcrypto;',''));
 }
 const {rows:columns}=await db.query("select table_name,column_name,udt_name,is_nullable,column_default,is_identity from information_schema.columns where table_schema='public' order by table_name,ordinal_position");

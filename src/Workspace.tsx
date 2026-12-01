@@ -4,6 +4,7 @@ import { Orders } from "./Orders";
 import { Catalog } from "./Catalog";
 import { Team } from "./Team";
 import { Activity } from "./Activity";
+import { Settings } from "./Settings";
 const tabs = [
   "Orders",
   "Products",
@@ -13,6 +14,7 @@ const tabs = [
   "Riders",
   "Team",
   "Audit history",
+  "Store settings",
 ];
 export function Workspace({ profile }: { profile: Row }) {
   const [tab, setTab] = useState("Orders");
@@ -54,6 +56,8 @@ export function Workspace({ profile }: { profile: Row }) {
           <Orders manager={manager} />
         ) : tab === "Riders" || tab === "Team" ? (
           <Team ridersOnly={tab === "Riders"} manager={manager} />
+        ) : tab === "Store settings" ? (
+          <Settings />
         ) : tab === "Audit history" ? (
           <Activity />
         ) : (
