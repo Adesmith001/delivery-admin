@@ -1,0 +1,85 @@
+begin;
+insert into auth.users(id,email,raw_user_meta_data) values
+('a1000000-0000-4000-8000-000000000001','rollback.customer@delivery.example.invalid','{}'),
+('a1000000-0000-4000-8000-000000000002','rollback.manager@delivery.example.invalid','{}'),
+('a1000000-0000-4000-8000-000000000003','rollback.rider@delivery.example.invalid','{}'),
+('a1000000-0000-4000-8000-000000000004','rollback.other@delivery.example.invalid','{}');
+update profiles set role='manager' where id='a1000000-0000-4000-8000-000000000002';
+update profiles set role='rider' where id='a1000000-0000-4000-8000-000000000003';
+insert into products(id,department,name,price_kobo,stock) values('__backend_smoke__','restaurant','Rollback smoke item',550000,10);
+insert into zones(name,lat,lng,radius_m,fee_kobo) values('Rollback smoke zone',6.4474,3.4723,500,120000);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+insert into addresses(id,name,phone,address,lat,lng) values('a2000000-0000-4000-8000-000000000001','Rollback customer','08000000000','Rollback test address',6.4474,3.4723);
+do $$ declare q jsonb; o jsonb; begin
+q:=quote_order('[{"product_id":"__backend_smoke__","quantity":2}]','a2000000-0000-4000-8000-000000000001');
+if (q->>'total_kobo')::integer<>1220000 then raise exception 'Quote total mismatch'; end if;
+o:=place_order('[{"product_id":"__backend_smoke__","quantity":2}]','a2000000-0000-4000-8000-000000000001','cash','a3000000-0000-4000-8000-000000000001',1220000);
+if (o->>'status')<>'placed' then raise exception 'Cash placement failed'; end if;
+if (place_order('[{"product_id":"__backend_smoke__","quantity":2}]','a2000000-0000-4000-8000-000000000001','cash','a3000000-0000-4000-8000-000000000001')->>'id')<>o->>'id' then raise exception 'Duplicate order'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000004',true);
+do $$ begin if exists(select 1 from orders where request_id='a3000000-0000-4000-8000-000000000001') then raise exception 'RLS leaked customer order'; end if; end $$;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000003',true);
+select set_rider_availability(true);
+select update_location(6.4474,3.4723,10);
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
+select transition_order(id,'preparing') from orders where request_id='a3000000-0000-4000-8000-000000000001';
+select transition_order(id,'ready') from orders where request_id='a3000000-0000-4000-8000-000000000001';
+reset role;
+do $$ begin if dispatch_orders()<>1 then raise exception 'Dispatch failed'; end if; end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000003',true);
+select respond_offer(id,true) from offers where rider_id=auth.uid();
+select transition_order(id,'picked_up') from orders where request_id='a3000000-0000-4000-8000-000000000001';
+do $$ begin if (select track_order(id)->'order' ? 'pin' from orders where request_id='a3000000-0000-4000-8000-000000000001') then raise exception 'Rider received secret PIN'; end if; end $$;
+reset role;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000003',true);
+-- The project-owner test harness supplies the known PIN to the rider RPC.
+select transition_order(o.id,'delivered',s.pin,true) from orders o join order_secrets s on s.order_id=o.id where o.request_id='a3000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',true);
+select reconcile_cash(id) from orders where request_id='a3000000-0000-4000-8000-000000000001';
+do $$ begin if not exists(select 1 from orders where request_id='a3000000-0000-4000-8000-000000000001' and status='delivered' and cash_collected and cash_reconciled) then raise exception 'Cash delivery failed'; end if; end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+select place_order('[{"product_id":"__backend_smoke__","quantity":2}]','a2000000-0000-4000-8000-000000000001','bachs','a3000000-0000-4000-8000-000000000002',1220000);
+reset role;
+update payments set checkout_id='chk_rollback_smoke' where order_id=(select id from orders where request_id='a3000000-0000-4000-8000-000000000002');
+select apply_payment_event('evt_rollback_paid','collection.succeeded','{"checkout_id":"chk_rollback_smoke","charge_id":"ch_rollback_smoke","amount":"12200.00","currency":"NGN","status":"SUCCEEDED"}');
+select apply_payment_event('evt_rollback_paid','collection.succeeded','{"checkout_id":"chk_rollback_smoke","charge_id":"ch_rollback_smoke","amount":"12200.00","currency":"NGN","status":"SUCCEEDED"}');
+do $$ begin if not exists(select 1 from orders where request_id='a3000000-0000-4000-8000-000000000002' and status='placed' and payment_status='paid') then raise exception 'Payment apply failed'; end if; end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+select cancel_order(id) from orders where request_id='a3000000-0000-4000-8000-000000000002';
+reset role;
+select prepare_refund(id) from orders where request_id='a3000000-0000-4000-8000-000000000002';
+select apply_payment_event('evt_rollback_refund','refund.failed','{"charge_id":"ch_rollback_smoke","refund_id":"ref_rollback_smoke"}');
+select finish_refund(id,'ref_rollback_smoke') from orders where request_id='a3000000-0000-4000-8000-000000000002';
+do $$ begin if not exists(select 1 from orders where request_id='a3000000-0000-4000-8000-000000000002' and payment_status='refund_failed') then raise exception 'Refund race regressed state'; end if; end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+select place_order('[{"product_id":"__backend_smoke__","quantity":2}]','a2000000-0000-4000-8000-000000000001','bachs','a3000000-0000-4000-8000-000000000003',1220000);
+reset role;
+update payments set checkout_id='chk_rollback_late' where order_id=(select id from orders where request_id='a3000000-0000-4000-8000-000000000003');
+update orders set reserved_until=now()-interval '1 minute' where request_id='a3000000-0000-4000-8000-000000000003';
+select expire_reservations();
+select apply_payment_event('evt_rollback_late','collection.succeeded','{"checkout_id":"chk_rollback_late","charge_id":"ch_rollback_late","amount":"12200.00","currency":"NGN","status":"SUCCEEDED"}');
+do $$ begin if not exists(select 1 from orders where request_id='a3000000-0000-4000-8000-000000000003' and payment_status='refund_required' and stock_released) then raise exception 'Late payment failed'; end if; end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+select place_order('[{"product_id":"__backend_smoke__","quantity":2},{"product_id":"__backend_smoke__","quantity":3}]','a2000000-0000-4000-8000-000000000001','cash','a3000000-0000-4000-8000-000000000004',2870000);
+select cancel_order(id) from orders where request_id='a3000000-0000-4000-8000-000000000004';
+select register_push_token('ExpoPushToken[rollbacksmoke123456]');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000004',true);
+select register_push_token('ExpoPushToken[rollbacksmoke123456]');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
+do $$ begin if exists(select 1 from push_tokens where token='ExpoPushToken[rollbacksmoke123456]') then raise exception 'Prior account retained push token'; end if; end $$;
+reset role;
+do $$ begin
+if (select stock from products where id='__backend_smoke__')<>8 then raise exception 'Variant release did not restore aggregate stock'; end if;
+if has_function_privilege('anon','public.apply_payment_event(text,text,jsonb)','execute') or has_function_privilege('authenticated','public.apply_payment_event(text,text,jsonb)','execute') then raise exception 'Payment service function exposed'; end if;
+end $$;
+select 'Hosted rollback checks passed for cash delivery, dispatch, RLS, PIN privacy, payment deduplication, refund race, reservation expiry, late payment, variant stock restore and push-token account changes.' as result;
+rollback;

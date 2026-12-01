@@ -19,3 +19,11 @@ additional_redirect_urls = ["delivery-customer://**", "delivery-rider://**"]
 verify_jwt = false
 [functions.jobs]
 verify_jwt = false
+[functions.staff-invite]
+verify_jwt = false
+[functions.bachs-checkout]
+verify_jwt = false
+[functions.bachs-refund]
+verify_jwt = false
+[functions.payment-return]
+verify_jwt = false

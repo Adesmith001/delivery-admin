@@ -1,0 +1,31 @@
+-- Supabase projects may grant API roles function execution through default ACLs.
+-- Explicit role revocation is required in addition to revoking PUBLIC.
+revoke execute on all functions in schema public from public,anon,authenticated;
+alter default privileges in schema public revoke execute on functions from public,anon,authenticated;
+grant execute on function is_staff(),is_manager(),require_user(),distance_m(double precision,double precision,double precision,double precision) to authenticated;
+grant execute on function quote_order(jsonb,uuid),place_order(jsonb,uuid,text,uuid,integer),cancel_order(uuid),track_order(uuid),set_profile(uuid,text,text,text,boolean) to authenticated;
+grant execute on function set_rider_availability(boolean),update_location(double precision,double precision,double precision),assign_rider(uuid,uuid),respond_offer(uuid,boolean),transition_order(uuid,text,text,boolean),reconcile_cash(uuid),resolve_exception(uuid,text,text),record_reimbursement(uuid,text) to authenticated;
+grant execute on all functions in schema public to service_role;
+alter function public.distance_m(double precision,double precision,double precision,double precision) set search_path=public;
+drop policy catalog_read on products;
+create policy catalog_public on products for select to anon using(active);
+create policy catalog_read on products for select to authenticated using(active or (select is_staff()));
+drop policy category_read on categories;
+create policy category_public on categories for select to anon using(active);
+create policy category_read on categories for select to authenticated using(active or (select is_staff()));
+drop policy modifier_read on modifiers;
+create policy modifier_public on modifiers for select to anon using(active);
+create policy modifier_read on modifiers for select to authenticated using(active or (select is_staff()));
+drop policy zone_read on zones;
+create policy zone_public on zones for select to anon using(active);
+create policy zone_read on zones for select to authenticated using(active or (select is_staff()));
+create index addresses_customer on addresses(customer_id);
+create index modifiers_product on modifiers(product_id);
+create index order_items_order on order_items(order_id);
+create index order_items_product on order_items(product_id);
+create index products_category on products(category_id);
+create index push_tokens_user on push_tokens(user_id);
+create index outbox_user on notification_outbox(user_id);
+create index outbox_order on notification_outbox(order_id);
+create index orders_created on orders(created_at desc);
+create index offers_order on offers(order_id,created_at);
