@@ -12,7 +12,12 @@ export function OrderDetail({
   close: () => void;
   refresh: () => Promise<void>;
 }) {
-  const { rows: profiles } = useTable("profiles"),
+  const {
+      rows: profiles,
+      hasMore: moreRiders,
+      loading: loadingRiders,
+      loadMore: loadRiders,
+    } = useTable("profiles", "role", "rider"),
     { rows: items } = useTable("order_items", "order_id", order.id),
     { rows: payments } = useTable("payments", "order_id", order.id);
   const [error, setError] = useState(""),
@@ -141,6 +146,15 @@ export function OrderDetail({
                     ))}
                 </select>
               </label>
+              {moreRiders && (
+                <button
+                  className="secondary compact"
+                  disabled={loadingRiders}
+                  onClick={() => void loadRiders()}
+                >
+                  Load more rider choices
+                </button>
+              )}
               <button
                 disabled={!rider}
                 onClick={() =>

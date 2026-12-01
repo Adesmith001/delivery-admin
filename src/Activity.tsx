@@ -1,7 +1,8 @@
 import { date, label } from "./api";
 import { useTable } from "./useTable";
+import { LoadMore } from "./LoadMore";
 export function Activity() {
-  const { rows, error } = useTable("audit_events");
+  const { rows, error, loading, hasMore, loadMore } = useTable("audit_events");
   return (
     <>
       <div className="page-heading">
@@ -57,6 +58,13 @@ export function Activity() {
           </div>
         )}
       </div>
+      <LoadMore
+        count={rows.length}
+        hasMore={hasMore}
+        loading={loading}
+        loadMore={loadMore}
+        label="audit entries"
+      />
     </>
   );
 }

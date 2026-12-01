@@ -2,6 +2,7 @@ import { useState } from "react";
 import { db, errorMessage, date, label, rpc, type Row } from "./api";
 import { useTable } from "./useTable";
 import { RiderMap } from "./RiderMap";
+import { LoadMore } from "./LoadMore";
 export function Team({
   ridersOnly,
   manager,
@@ -9,9 +10,22 @@ export function Team({
   ridersOnly: boolean;
   manager: boolean;
 }) {
-  const { rows, error, refresh } = useTable("profiles"),
-    { rows: locations } = useTable("rider_locations"),
-    { rows: riders } = useTable("riders");
+  const { rows, error, refresh, loading, hasMore, loadMore } = useTable(
+    "profiles",
+    "role",
+    ridersOnly ? "rider" : ["rider", "dispatcher", "manager"],
+  );
+  const locationData = useTable("rider_locations"),
+    riderData = useTable("riders");
+  const locations = locationData.rows,
+    riders = riderData.rows;
+  async function loadTeam() {
+    await Promise.all([
+      loadMore(),
+      locationData.loadMore(),
+      riderData.loadMore(),
+    ]);
+  }
   const [tracked, setTracked] = useState("");
   const [open, setOpen] = useState(false),
     [editing, setEditing] = useState<Row | null>(null),
@@ -79,9 +93,9 @@ export function Team({
           </button>
         )}
       </div>
-      {error && (
+      {(error || locationData.error || riderData.error) && (
         <p role="alert" className="error">
-          {error}
+          {error || locationData.error || riderData.error}
         </p>
       )}
       <div className="table-wrap">
@@ -175,6 +189,13 @@ export function Team({
             name={String(rows.find((p) => p.id === tracked)?.name ?? "Rider")}
           />
         ))}
+      <LoadMore
+        count={team.length}
+        hasMore={hasMore || locationData.hasMore || riderData.hasMore}
+        loading={loading || locationData.loading || riderData.loading}
+        loadMore={loadTeam}
+        label={ridersOnly ? "riders" : "team members"}
+      />
       {open && (
         <div className="overlay">
           <section

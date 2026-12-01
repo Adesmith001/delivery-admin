@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { db, errorMessage, label, money, type Row } from "./api";
 import { useTable } from "./useTable";
+import { LoadMore } from "./LoadMore";
 type Field = {
   key: string;
   title: string;
@@ -107,9 +108,13 @@ const definitions: Record<string, { table: string; fields: Field[] }> = {
 };
 export function Catalog({ section }: { section: string }) {
   const definition = definitions[section],
-    { rows, error, loading, refresh } = useTable(definition.table);
-  const { rows: categories } = useTable("categories"),
-    { rows: products } = useTable("products");
+    { rows, error, loading, refresh, hasMore, loadMore } = useTable(
+      definition.table,
+    );
+  const categoryData = useTable("categories"),
+    productData = useTable("products");
+  const categories = categoryData.rows,
+    products = productData.rows;
   const [editing, setEditing] = useState<Row | null>(null),
     [form, setForm] = useState<Record<string, unknown>>({}),
     [open, setOpen] = useState(false),
@@ -324,6 +329,12 @@ export function Catalog({ section }: { section: string }) {
           </div>
         )}
       </div>
+      <LoadMore
+        count={rows.length}
+        hasMore={hasMore}
+        loading={loading}
+        loadMore={loadMore}
+      />
       {open && (
         <div className="overlay">
           <section
@@ -407,6 +418,26 @@ export function Catalog({ section }: { section: string }) {
                     )}
                   </label>
                 ))}
+                {section === "Products" && categoryData.hasMore && (
+                  <button
+                    type="button"
+                    className="secondary compact"
+                    disabled={categoryData.loading}
+                    onClick={() => void categoryData.loadMore()}
+                  >
+                    Load more category choices
+                  </button>
+                )}
+                {section === "Modifiers" && productData.hasMore && (
+                  <button
+                    type="button"
+                    className="secondary compact"
+                    disabled={productData.loading}
+                    onClick={() => void productData.loadMore()}
+                  >
+                    Load more product choices
+                  </button>
+                )}
                 {section === "Products" && (
                   <label>
                     Upload product image

@@ -2,8 +2,10 @@ import { useState } from "react";
 import { errorMessage, date, label, money, rpc, type Row } from "./api";
 import { useTable } from "./useTable";
 import { OrderDetail } from "./OrderDetail";
+import { LoadMore } from "./LoadMore";
 export function Orders({ manager }: { manager: boolean }) {
-  const { rows, error, loading, refresh } = useTable("orders");
+  const { rows, error, loading, refresh, hasMore, loadMore } =
+    useTable("orders");
   const [filter, setFilter] = useState("active"),
     [query, setQuery] = useState(""),
     [selected, setSelected] = useState<Row | null>(null),
@@ -186,9 +188,13 @@ export function Orders({ manager }: { manager: boolean }) {
           </div>
         )}
       </div>
-      <p className="muted data-note">
-        Showing up to 500 recent records. Updates refresh automatically.
-      </p>
+      <LoadMore
+        count={rows.length}
+        hasMore={hasMore}
+        loading={loading}
+        loadMore={loadMore}
+        label="orders"
+      />
       {selected && (
         <OrderDetail
           order={rows.find((o) => o.id === selected.id) ?? selected}

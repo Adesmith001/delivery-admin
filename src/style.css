@@ -704,3 +704,13 @@ summary {
     border-right: 1px solid var(--line);
   }
 }
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: center;
+  margin-top: 16px;
+}
+.pagination p {
+  margin: 0;
+}

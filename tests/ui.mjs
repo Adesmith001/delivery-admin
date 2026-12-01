@@ -108,6 +108,19 @@ try {
     payments: [],
   };
   const commands = [];
+  tables.orders.push(
+    ...Array.from({ length: 99 }, (_, index) => ({
+      ...tables.orders[0],
+      id: `closed-${index}`,
+      status: "delivered",
+      address: { name: `Completed customer ${index}` },
+    })),
+  );
+  tables.orders.push({
+    ...tables.orders[0],
+    id: "older-open-order",
+    address: { name: "Older customer" },
+  });
   await page.route("http://127.0.0.1:54321/**", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -143,7 +156,11 @@ try {
         result =
           table === "profiles" && url.searchParams.has("id")
             ? profile
-            : (tables[table] ?? []);
+            : (tables[table] ?? []).slice(
+                Number(url.searchParams.get("offset") ?? 0),
+                Number(url.searchParams.get("offset") ?? 0) +
+                  Number(url.searchParams.get("limit") ?? 100),
+              );
     }
     await route.fulfill({
       status: 200,
@@ -160,7 +177,17 @@ try {
     page.getByRole("heading", { name: "Orders", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Bola", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Prepare", exact: true }).click();
+  await expect(page.getByText("Older customer", { exact: true })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole("button", { name: "Load more orders", exact: true })
+    .click();
+  await expect(page.getByText("Older customer", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Prepare", exact: true })
+    .first()
+    .click();
   await expect
     .poll(() =>
       commands.some(
